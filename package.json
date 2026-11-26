@@ -4,7 +4,7 @@
   "description": "Parse, filter and aggregate logs. Detects JSON, plain text, nginx, apache, syslog and Python logging formats. Top-N templates, per-bucket stats, stdin and tail -f.",
   "main": "src/parser.js",
   "bin": {
-    "logparse": "./bin/logparse.js"
+    "logparse": "bin/logparse.js"
   },
   "scripts": {
     "test": "node test.js"
