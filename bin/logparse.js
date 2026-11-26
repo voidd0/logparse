@@ -1,21 +1,20 @@
 #!/usr/bin/env node
-// logparse — structured log parser / filter / aggregator. Free forever from vøiddo.
-// https://voiddo.com/tools/logparse/
 
 const fs = require('fs');
 const parser = require('../src/parser');
-const { maybeShowPromo, getHelpFooter } = require('../src/promo');
 
 const pkg = require('../package.json');
 const args = process.argv.slice(2);
 
-const RED = '\x1b[31m';
-const YELLOW = '\x1b[33m';
-const GREEN = '\x1b[32m';
-const CYAN = '\x1b[36m';
-const GRAY = '\x1b[90m';
-const DIM = '\x1b[2m';
-const RESET = '\x1b[0m';
+const useColor = process.stdout.isTTY && !process.env.NO_COLOR;
+const ansi = (code) => (useColor ? `\x1b[${code}m` : '');
+const RED = ansi(31);
+const YELLOW = ansi(33);
+const GREEN = ansi(32);
+const CYAN = ansi(36);
+const GRAY = ansi(90);
+const DIM = ansi(2);
+const RESET = ansi(0);
 
 function parseArgs(argList) {
   const options = {
@@ -68,7 +67,7 @@ function parseArgs(argList) {
 function showHelp() {
   console.log(`
 ${GREEN}logparse${RESET} ${DIM}v${pkg.version}${RESET}
-${DIM}structured log parser / filter / aggregator — free forever from vøiddo${RESET}
+${DIM}parse, filter and aggregate logs (JSON, nginx, apache, syslog, plain text)${RESET}
 
 ${CYAN}Usage:${RESET}
   logparse <file> [options]
@@ -89,7 +88,7 @@ ${CYAN}Filters:${RESET}
 
 ${CYAN}Aggregation:${RESET}
   -c, --count             Count entries by level, print table
-  --top <N>               Top N most-frequent message templates (noise → signal)
+  --top <N>               Top N most-frequent message templates 
   --dedupe                Collapse consecutive repeated messages into "msg (×N)"
   --bucket <offset>       Bucket counts per window (e.g. --bucket 1h)
 
@@ -112,7 +111,7 @@ ${CYAN}Examples:${RESET}
   tail -f app.log | logparse --min-level error ${DIM}# live error-only stream${RESET}
   journalctl -u myapp | logparse --format syslog --top 5
 
-${DIM}docs: https://voiddo.com/tools/logparse/${RESET}${getHelpFooter()}
+${DIM}Docs and issues: https://github.com/voidd0/logparse${RESET}
 `);
 }
 
@@ -324,7 +323,7 @@ async function main() {
 
   if (options.file && options.file !== '-') {
     console.log();
-    console.log(`  ${GREEN}logparse${RESET} ${DIM}— voiddo.com/tools/logparse${RESET}`);
+    console.log(`  ${GREEN}logparse${RESET}`);
     console.log(`  ${DIM}${'─'.repeat(28)}${RESET}`);
     console.log(`  File: ${options.file}`);
 
@@ -346,7 +345,6 @@ async function main() {
     console.log();
   }
 
-  maybeShowPromo();
   return 0;
 }
 

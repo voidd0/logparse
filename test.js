@@ -1,5 +1,3 @@
-// logparse — tests. free forever from vøiddo. https://voiddo.com/tools/logparse/
-
 const parser = require('./src/parser');
 const fs = require('fs');
 

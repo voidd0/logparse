@@ -1,40 +1,10 @@
 # logparse
 
-[![npm version](https://img.shields.io/npm/v/@v0idd0/logparse.svg?color=A0573A)](https://www.npmjs.com/package/@v0idd0/logparse)
-[![npm downloads](https://img.shields.io/npm/dw/@v0idd0/logparse.svg?color=1F1A14)](https://www.npmjs.com/package/@v0idd0/logparse)
-[![License: MIT](https://img.shields.io/badge/license-MIT-A0573A.svg)](LICENSE)
-[![Node ≥14](https://img.shields.io/badge/node-%E2%89%A514-1F1A14)](package.json)
+Parses log files in several formats and lets you filter by level, time or pattern, count entries, and list the most frequent messages. Reach for it when `grep` is too blunt for a log you have to read.
 
-**[Homepage](https://tools.voiddo.com/logparse/?ref=logparse-readme)** · **[GitHub](https://github.com/voidd0/logparse)** · **[npm](https://www.npmjs.com/package/@v0idd0/logparse)** · **[All tools](https://tools.voiddo.com/?ref=logparse-catalog-readme)** · **[Contact](mailto:support@voiddo.com)**
-
----
-
-**Structured log parser / filter / aggregator.** Auto-detects JSON, plain-text, nginx, Apache, syslog, and Python-logging. Filter by level, grep, time range; aggregate into top templates and time buckets. Works on files or stdin.
-
-gift from [vøiddo](https://voiddo.com).
-
-```
-$ logparse app.log --top 5
-
-  TOP MESSAGE TEMPLATES
-  ─────────────────────
-     847  ██████████████████  [ERROR] Failed to connect to db id=<num>
-     312  ██████░░░░░░░░░░░░  [WARN]  Slow query id=<num> took <dur>
-      94  ██░░░░░░░░░░░░░░░░  [INFO]  User login email=<email>
-      41  █░░░░░░░░░░░░░░░░░  [ERROR] Redis timeout after <dur>
-      12  ░░░░░░░░░░░░░░░░░░  [FATAL] Out of memory
-```
-
-## Why logparse
-
-`grep` doesn't know what a log "entry" is. `jq` only works on JSON. `lnav` is a full TUI you install for this one task. `awk` works but you're gonna write 3 lines every time.
-
-logparse is one binary that:
-- **auto-detects** every log format in common use (JSON, text, nginx/apache combined, syslog RFC 3164, Python logging),
-- **filters** by level (`-l error,warn`), grep (`-g timeout`), time (`--last 1h`), severity threshold (`--min-level warn`),
-- **aggregates** into top-N message templates (normalized) or per-bucket counts,
-- **streams** with `tail -f` semantics or from stdin,
-- emits JSON / NDJSON / CSV envelopes for piping into `jq` or loading into a spreadsheet.
+[![npm](https://img.shields.io/npm/v/@v0idd0/logparse?color=00f6d0&labelColor=050914)](https://www.npmjs.com/package/@v0idd0/logparse)
+[![test](https://github.com/voidd0/logparse/actions/workflows/test.yml/badge.svg)](https://github.com/voidd0/logparse/actions/workflows/test.yml)
+[![license](https://img.shields.io/badge/license-MIT-00f6d0?labelColor=050914)](LICENSE)
 
 ## Install
 
@@ -42,155 +12,125 @@ logparse is one binary that:
 npm install -g @v0idd0/logparse
 ```
 
-Or one-shot with `npx`:
+Or run it once without installing: `npx @v0idd0/logparse --help`. Needs Node.js 18 or newer. No dependencies.
 
-```bash
-tail -f app.log | npx -y @v0idd0/logparse --min-level error
+## Example
+
+The demo file `app.log` has one JSON object per line. The format is detected from the content. Show only warnings and errors. Output from a real run on 2026-11-26:
+
+```console
+$ cat app.log
+{"time":"2026-11-26T10:00:01Z","level":"info","msg":"server started"}
+{"time":"2026-11-26T10:00:09Z","level":"warn","msg":"slow query 340ms"}
+{"time":"2026-11-26T10:00:15Z","level":"error","msg":"connection timeout to db"}
+{"time":"2026-11-26T10:00:16Z","level":"error","msg":"connection timeout to db"}
+{"time":"2026-11-26T11:20:44Z","level":"info","msg":"request ok"}
+
+$ logparse app.log -l error,warn
+  logparse
+  ────────────────────────────
+  File: app.log
+  Filter: level=error,warn
+
+  2026-11-26T10:00:09Z [WARN] slow query 340ms
+  2026-11-26T10:00:15Z [ERROR] connection timeout to db
+  2026-11-26T10:00:16Z [ERROR] connection timeout to db
+
+  Found: 3 entries
 ```
 
-## Quickstart
+Count the most frequent messages:
 
-```bash
-# Parse a mixed-format log, print colored
-logparse app.log
-
-# Just errors + warnings
-logparse app.log -l error,warn
-
-# Severity threshold (warn + error + fatal)
-logparse app.log --min-level warn
-
-# Last hour, only entries matching "timeout"
-logparse app.log --last 1h -g timeout
-
-# Top 10 noisiest templates (normalizes IDs/IPs/UUIDs)
-logparse app.log --top 10
-
-# Events per hour
-logparse app.log --bucket 1h
-
-# Dedupe consecutive repeats → "heartbeat (×327)"
-logparse app.log --dedupe
-
-# Read from stdin
-tail -f app.log | logparse --min-level error
-
-# nginx access log → JSON
-logparse access.log --format nginx --json
-
-# systemd journal → top 5 offenders
-journalctl -u myapp | logparse --format syslog --top 5
-
-# Live stream errors only
-logparse -f app.log --min-level error
+```console
+$ logparse app.log --top 3
+  TOP MESSAGE TEMPLATES
+  ─────────────────────
+       2  ██████████████████  [ERROR] connection timeout to db
+       1  █████████░░░░░░░░░  [INFO] server started
+       1  █████████░░░░░░░░░  [WARN] slow query 340ms
 ```
 
-## Supported formats (auto-detected)
+Nginx access lines work the same way. Status 500 counts as an error here, 404 as a warning:
 
-| Format | Example |
-|--------|---------|
-| **JSON lines** | `{"timestamp":"2026-04-22T12:00Z","level":"error","message":"boom"}` |
-| **text** | `2026-04-22 12:00:00 ERROR something failed` |
-| **bracketed** | `[2026-04-22T12:00Z] [ERROR] something failed` |
-| **python-logging** | `2026-04-22 12:00:00,123 - myapp.views - ERROR - something broke` |
-| **nginx combined** | `1.2.3.4 - - [22/Apr/2026:12:00:00 +0000] "GET / HTTP/1.1" 200 532 "-" "curl"` |
-| **apache common** | Same as nginx but without referer/user-agent |
-| **syslog RFC 3164** | `Apr 22 12:00:00 host sshd[1234]: Accepted publickey for user` |
+```console
+$ cat access.log
+203.0.113.7 - - [26/Nov/2026:10:01:12 +0000] "GET /index.html HTTP/1.1" 200 5120 "-" "curl/8.5.0"
+203.0.113.7 - - [26/Nov/2026:10:01:15 +0000] "GET /missing HTTP/1.1" 404 153 "-" "curl/8.5.0"
+198.51.100.4 - - [26/Nov/2026:10:07:40 +0000] "POST /api/login HTTP/1.1" 500 87 "-" "Mozilla/5.0"
+198.51.100.4 - - [26/Nov/2026:11:02:03 +0000] "GET /index.html HTTP/1.1" 200 5120 "-" "Mozilla/5.0"
 
-For HTTP access logs, status codes auto-map to levels: `5xx → error`, `4xx → warn`, `<400 → info`.
+$ logparse access.log --min-level error
+  logparse
+  ────────────────────────────
+  File: access.log
+  Filter: min-level=error
 
-Force a specific parser with `--format text|json|nginx|apache|syslog`.
+  26/Nov/2026:10:07:40 +0000 [ERROR] POST /api/login 500
 
-## Options
-
-### Filters
-| Flag | Description |
-|------|-------------|
-| `-l, --level <levels>` | Keep these levels (comma-sep) |
-| `--min-level <level>` | Keep entries at or above this severity |
-| `--after <date>` | Entries after date |
-| `--before <date>` | Entries before date |
-| `--last <offset>` | Last N time (`1h`, `30m`, `7d`, `500s`) |
-| `-g, --grep <pattern>` | Keep entries matching regex |
-| `-v, --invert <pattern>` | Drop entries matching regex |
-
-### Aggregation
-| Flag | Description |
-|------|-------------|
-| `-c, --count` | Table of counts by level |
-| `--top <N>` | Top N message templates (IDs/IPs/UUIDs normalized) |
-| `--dedupe` | Collapse consecutive repeats into `message (×N)` |
-| `--bucket <offset>` | Per-bucket counts (`1h`, `15m`, `1d`) |
-
-### Output
-| Flag | Description |
-|------|-------------|
-| `--json` | JSON array |
-| `--ndjson` | One JSON object per line |
-| `--csv` | CSV with `timestamp,level,message` |
-| `-f, --follow` | Stream new lines (tail -f semantics) |
-| `--format <fmt>` | Force-parse as `text`, `json`, `nginx`, `apache`, or `syslog` |
-| `-h, --help` | Show help |
-| `--version` | Show version |
-
-## Features worth calling out
-
-### Template extraction (`--top`)
-Normalizes IDs, IPs, UUIDs, durations, timestamps, and big numbers out of messages, then aggregates. Turns a 50,000-line log into a 10-line signal:
-
-```
-  847  ██████████████████  [ERROR] Failed to connect to db id=<num>
-  312  ██████░░░░░░░░░░░░  [WARN]  Slow query id=<num> took <dur>
+  Found: 1 entries
 ```
 
-### Time bucketing
-`--bucket 1h` groups events into hourly windows and prints level breakdowns as mini bars. Great for "is the error rate climbing?" without opening Grafana.
 
-### HTTP access log awareness
-nginx/apache lines auto-parse into structured records with `status`, `method`, `path`, `ip`, `userAgent`. The `--json` envelope carries them through as `extra` fields.
+## Usage
 
-### Stream from anything
-`tail -f /var/log/app.log | logparse --min-level error` is a poor man's alert pipeline. `journalctl -fu myapp | logparse --top 5` gives you a live-updating "noisiest" view.
+```text
+logparse v2.0.5
+parse, filter and aggregate logs (JSON, nginx, apache, syslog, plain text)
 
-## Exit codes
+Usage:
+  logparse <file> [options]
+  cat app.log | logparse [options]
 
-| Code | Meaning |
-|------|---------|
-| `0`  | Ran cleanly |
-| `1`  | File not found, input error, or unknown command |
+Input:
+  <file>                  Path to log file, or '-' / omit for stdin
+  --format <fmt>          Force-parse as one format: text, json, nginx, apache, syslog
 
-## Programmatic use
+Filters:
+  -l, --level <levels>    Keep only these levels (comma-sep: debug,info,warn,error,fatal)
+  --min-level <level>     Keep entries at or above this severity
+  --after <date>          Only entries after date
+  --before <date>         Only entries before date
+  --last <offset>         Only the last N time (e.g. 1h, 30m, 7d)
+  -g, --grep <pattern>    Keep entries matching this regex in message
+  -v, --invert <pattern>  Drop entries matching this regex in message
 
-```js
-const {
-  parseLine, parseFile, parseString,
-  filterByLevel, filterAtLeast, filterByTime, filterByPattern, invertFilter,
-  countByLevel, topMessages, dedupe, bucketEvents, normalizeMessage,
-  formatOutput, parseTimeOffset,
-} = require('@v0idd0/logparse/src/parser');
+Aggregation:
+  -c, --count             Count entries by level, print table
+  --top <N>               Top N most-frequent message templates 
+  --dedupe                Collapse consecutive repeated messages into "msg (×N)"
+  --bucket <offset>       Bucket counts per window (e.g. --bucket 1h)
 
-const entries = parseFile('/var/log/app.log');
-const errors  = filterAtLeast(entries, 'error');
-const top     = topMessages(errors, 10);
+Output:
+  --json                  JSON array
+  --ndjson                One JSON object per line
+  --csv                   CSV with timestamp,level,message
+  -f, --follow            Stream new lines (like tail -f)
+  -h, --help              Show this help
+  --version               Show version
 
-// Or parse a single line
-const entry = parseLine('127.0.0.1 - - [22/Apr/2026:12:00:00 +0000] "GET / HTTP/1.1" 200 532 "-" "curl"');
-// => { format: 'nginx', level: 'info', extra: { status: 200, method: 'GET', path: '/' }, ... }
+Examples:
+  logparse app.log                            # full parse, colored
+  logparse app.log -l error,warn              # errors and warnings
+  logparse app.log --min-level warn           # warn + error + fatal
+  logparse app.log --last 1h -g "timeout"     # last hour + match
+  logparse app.log --top 10                   # 10 noisiest templates
+  logparse app.log --bucket 1h --json         # requests per hour
+  logparse access.log --format nginx --json   # parse nginx combined
+  tail -f app.log | logparse --min-level error # live error-only stream
+  journalctl -u myapp | logparse --format syslog --top 5
+
+Docs and issues: https://github.com/voidd0/logparse
 ```
+
+## Formats
+
+logparse detects JSON lines, nginx and apache access logs, syslog, Python logging and plain text, or you can force one with `--format`. Lines it cannot parse are kept as plain text entries. It reads a file, stdin, or a growing file with `--follow`.
 
 ## License
 
-MIT © [vøiddo](https://voiddo.com), no asterisks.
-
-## Links
-
-- Docs: https://tools.voiddo.com/logparse/?ref=logparse-docs-readme
-- Source: https://github.com/voidd0/logparse
-- npm: https://npmjs.com/package/@v0idd0/logparse
-- Studio: https://voiddo.com/?ref=logparse-studio-readme
-- Issues: https://github.com/voidd0/logparse/issues
-- Support: support@voiddo.com
+MIT, see [LICENSE](LICENSE).
 
 ---
 
-Maintained by v0idd0.
+Made by [vøiddo](https://voiddo.com/?src=gh). More command line tools: [voiddo.com/packages](https://voiddo.com/packages/?src=gh).
+We also run data scrapers for job boards, shops and ad libraries: [voiddo.com/scrapers](https://voiddo.com/scrapers/?src=gh).

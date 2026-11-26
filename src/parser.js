@@ -1,6 +1,3 @@
-// logparse — log parser core. Free forever from vøiddo.
-// https://voiddo.com/tools/logparse/
-
 const fs = require('fs');
 
 const LEVELS = ['debug', 'info', 'warn', 'error', 'fatal'];

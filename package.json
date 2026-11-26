@@ -1,6 +1,6 @@
 {
   "name": "@v0idd0/logparse",
-  "version": "2.0.4",
+  "version": "2.0.5",
   "description": "Parse, filter and aggregate logs. Detects JSON, plain text, nginx, apache, syslog and Python logging formats. Top-N templates, per-bucket stats, stdin and tail -f.",
   "main": "src/parser.js",
   "bin": {
@@ -25,29 +25,24 @@
   ],
   "author": "vøiddo <support@voiddo.com> (https://voiddo.com)",
   "license": "MIT",
-  "homepage": "https://tools.voiddo.com/logparse/",
+  "homepage": "https://voiddo.com/packages/#logparse",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/voidd0/logparse.git"
   },
   "bugs": {
-    "url": "https://github.com/voidd0/logparse/issues",
-    "email": "support@voiddo.com"
+    "url": "https://github.com/voidd0/logparse/issues"
   },
   "publishConfig": {
     "access": "public"
   },
   "engines": {
-    "node": ">=14"
+    "node": ">=18"
   },
   "files": [
     "bin",
     "src",
     "README.md",
     "LICENSE"
-  ],
-  "funding": {
-    "type": "individual",
-    "url": "https://voiddo.com/contact/"
-  }
+  ]
 }
